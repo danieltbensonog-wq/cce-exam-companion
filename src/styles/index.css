@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #f7f4ec;
+  color: #14213d;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #123b32;
+  color: #f7f4ec;
+}
+
+:focus-visible {
+  outline: 2px solid #a8532b;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .surface {
+    @apply border border-line bg-white;
+  }
+
+  .rule {
+    @apply border-t border-line;
+  }
+
+  .label-caps {
+    @apply font-mono text-[10px] uppercase tracking-[0.18em] text-muted;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 bg-green px-5 py-3 text-sm font-semibold text-paper transition-colors hover:bg-greenLight disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-paperDeep disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-quiet {
+    @apply inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted transition-colors hover:text-green disabled:opacity-50;
+  }
+
+  .field {
+    @apply block w-full border border-line bg-white px-3.5 py-3 font-mono text-sm uppercase text-ink placeholder:normal-case placeholder:text-muted/70 focus:border-green focus:outline-none focus:ring-1 focus:ring-green;
+  }
+
+  .field-plain {
+    @apply block w-full border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-green focus:outline-none focus:ring-1 focus:ring-green;
+  }
+
+  .data-row {
+    @apply grid grid-cols-2 gap-1 border-b border-line/70 py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
