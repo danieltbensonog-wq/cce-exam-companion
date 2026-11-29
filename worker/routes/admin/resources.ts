@@ -43,10 +43,10 @@ const configs: Record<ResourceName, ResourceConfig> = {
     alias: 's',
     schema: semesterSchema,
     select: `SELECT s.id, s.course_id, c.course_code, c.course_name, s.semester_number, s.semester_name,
-                    s.academic_year, s.is_active, s.created_at, s.updated_at
+                    s.academic_year, s.batch_code, s.is_active, s.created_at, s.updated_at
                FROM semesters s JOIN courses c ON c.id = s.course_id`,
     order: 's.id DESC',
-    searchColumns: ['s.semester_name', 's.academic_year', 'c.course_code'],
+    searchColumns: ['s.semester_name', 's.academic_year', 's.batch_code', 'c.course_code'],
     softDelete: true
   },
   students: {
@@ -93,7 +93,7 @@ const configs: Record<ResourceName, ResourceConfig> = {
     alias: 't',
     schema: timetableSchema,
     select: `SELECT t.id, t.exam_session_id, es.session_name, t.course_id, c.course_code,
-                    t.semester_id, sem.semester_name, t.subject_id, su.subject_code, su.subject_name,
+                    t.semester_id, sem.semester_name, sem.batch_code, t.subject_id, su.subject_code, su.subject_name,
                     t.exam_date, t.exam_day, t.start_time, t.end_time, t.exam_session,
                     t.publication_status, t.source_upload_id, t.updated_at
                FROM exam_timetables t
@@ -102,14 +102,14 @@ const configs: Record<ResourceName, ResourceConfig> = {
                JOIN semesters sem ON sem.id = t.semester_id
                JOIN subjects su ON su.id = t.subject_id`,
     order: 't.exam_date DESC, t.id DESC',
-    searchColumns: ['su.subject_name', 'su.subject_code', 'c.course_code']
+    searchColumns: ['su.subject_name', 'su.subject_code', 'c.course_code', 'sem.batch_code']
   },
   seatings: {
     table: 'seating_arrangements',
     alias: 'sa',
     schema: seatingSchema,
     select: `SELECT sa.id, sa.exam_session_id, es.session_name, sa.student_id, st.registration_number,
-                    c.course_code, sem.semester_name, sa.block_name, sa.floor_number, sa.room_number,
+                    c.course_code, sem.semester_name, sem.batch_code, sa.block_name, sa.floor_number, sa.room_number,
                     sa.publication_status, sa.source_upload_id, sa.updated_at
                FROM seating_arrangements sa
                JOIN exam_sessions es ON es.id = sa.exam_session_id
@@ -117,7 +117,7 @@ const configs: Record<ResourceName, ResourceConfig> = {
                JOIN courses c ON c.id = st.course_id
                JOIN semesters sem ON sem.id = st.semester_id`,
     order: 'sa.id DESC',
-    searchColumns: ['st.registration_number', 'sa.block_name', 'sa.room_number']
+    searchColumns: ['st.registration_number', 'sem.batch_code', 'sa.block_name', 'sa.room_number']
   }
 };
 

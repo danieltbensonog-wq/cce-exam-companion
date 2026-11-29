@@ -2,10 +2,18 @@ import { getDocument } from 'pdfjs-serverless';
 import { ApiError } from './errors';
 import type { Env } from '../types';
 
+export interface PdfTextItem {
+  text: string;
+  x: number;
+  y: number;
+  pageNumber: number;
+}
+
 export interface PdfPage {
   pageNumber: number;
   text: string;
   textLength: number;
+  items: PdfTextItem[];
 }
 
 export interface PdfExtraction {
@@ -45,8 +53,17 @@ export async function extractPdfText(bytes: Uint8Array, env: Env, fileName: stri
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
-      const text = reconstructLines(content.items as TextItem[]).trim();
-      pages.push({ pageNumber, text, textLength: text.length });
+      const rawItems = content.items as TextItem[];
+      const text = reconstructLines(rawItems).trim();
+      const items = rawItems
+        .filter((item) => item.str && item.str.trim())
+        .map((item) => ({
+          text: item.str.trim(),
+          x: item.transform?.[4] ?? 0,
+          y: item.transform?.[5] ?? 0,
+          pageNumber
+        }));
+      pages.push({ pageNumber, text, textLength: text.length, items });
     }
     await loadingTask.destroy();
   } catch (error) {
@@ -85,12 +102,13 @@ export async function extractPdfText(bytes: Uint8Array, env: Env, fileName: stri
   const result = (await response.json()) as { text?: string; pages?: Array<{ text?: string }> };
   if (result.pages?.length) {
     pages = result.pages.map((page, index) => ({
-      pageNumber: pageNumberFrom(index, result.pages!.length),
+      pageNumber: Math.min(index + 1, Math.max(result.pages!.length, 1)),
       text: page.text || '',
-      textLength: (page.text || '').length
+      textLength: (page.text || '').length,
+      items: []
     }));
   } else if (result.text) {
-    pages = [{ pageNumber: 1, text: result.text, textLength: result.text.length }];
+    pages = [{ pageNumber: 1, text: result.text, textLength: result.text.length, items: [] }];
   } else {
     throw new ApiError(502, 'OCR_FAILED', 'The OCR service returned no text.');
   }
@@ -98,8 +116,4 @@ export async function extractPdfText(bytes: Uint8Array, env: Env, fileName: stri
   const ocrLength = pages.reduce((sum, page) => sum + page.textLength, 0);
   if (ocrLength < 20) throw new ApiError(422, 'OCR_FAILED', 'No readable text could be extracted from the scanned PDF.');
   return { pages, totalTextLength: ocrLength, scanned: true, source: 'ocr' };
-}
-
-function pageNumberFrom(index: number, length: number): number {
-  return Math.min(index + 1, Math.max(length, 1));
 }

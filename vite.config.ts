@@ -32,6 +32,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
+        // OAuth start/callback are top-level navigations under /api/*.
+        // They must reach the Worker, never the offline app shell.
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         // APIs are deliberately NEVER cached. Only the application shell is precached.
         runtimeCaching: []

@@ -44,7 +44,7 @@ export async function handleStudentLookup({ request, env }: EnvContext): Promise
 
   const student = await env.DB.prepare(
     `SELECT s.id, s.registration_number, s.student_name, s.name_public, s.course_id, s.semester_id,
-            c.course_name, c.course_code, sem.semester_number, sem.semester_name, sem.academic_year
+            c.course_name, c.course_code, sem.semester_number, sem.semester_name, sem.academic_year, sem.batch_code
        FROM students s
        JOIN courses c ON c.id = s.course_id
        JOIN semesters sem ON sem.id = s.semester_id
@@ -64,6 +64,7 @@ export async function handleStudentLookup({ request, env }: EnvContext): Promise
       semester_number: number;
       semester_name: string;
       academic_year: string;
+      batch_code: string;
     }>();
 
   if (!student) notFound('No published examination information is available for that registration number.');
@@ -136,6 +137,7 @@ export async function handleStudentLookup({ request, env }: EnvContext): Promise
       name: showName ? student.student_name : null,
       course: student.course_name,
       courseCode: student.course_code,
+      batchCode: student.batch_code,
       semesterNumber: student.semester_number,
       semester: student.semester_name,
       academicYear: student.academic_year

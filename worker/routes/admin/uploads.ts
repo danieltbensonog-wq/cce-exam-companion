@@ -4,7 +4,8 @@ import { requireAdmin, canManageData } from '../../lib/auth';
 import { positiveId } from '../../lib/validation';
 import { audit } from '../../lib/audit';
 import { extractPdfText } from '../../lib/pdf';
-import { parseSeatingText, parseTimetableText } from '../../lib/extract';
+import { parseSeatingTable, parseSeatingText, parseTimetableText } from '../../lib/extract';
+import { batchCodeFromRegistration, courseCodeFromRegistration, normalizeBatchCode } from '../../../shared/batch';
 import type { EnvContext, SessionContext } from '../../types';
 
 interface UploadRow {
@@ -127,8 +128,8 @@ async function processUpload(
   if (fileType === 'timetable') {
     const courses = await env.DB.prepare('SELECT id, course_code FROM courses WHERE is_active = 1').all<{ id: number; course_code: string }>();
     const semesters = await env.DB.prepare(
-      'SELECT id, course_id, semester_number, academic_year FROM semesters WHERE is_active = 1'
-    ).all<{ id: number; course_id: number; semester_number: number; academic_year: string }>();
+      'SELECT id, course_id, semester_number, academic_year, batch_code FROM semesters WHERE is_active = 1'
+    ).all<{ id: number; course_id: number; semester_number: number; academic_year: string; batch_code: string }>();
     const subjects = await env.DB.prepare(
       'SELECT id, course_id, semester_id, subject_code FROM subjects WHERE is_active = 1'
     ).all<{ id: number; course_id: number; semester_id: number; subject_code: string }>();
@@ -147,12 +148,17 @@ async function processUpload(
         : undefined;
       if (!course) errors.push('Course could not be matched.');
 
-      const semester = course && candidate.semesterNumber
+      const batchCode = normalizeBatchCode(candidate.batchCode) || (course ? normalizeBatchCode(course.course_code) : null);
+      if (!batchCode) errors.push('Batch / specialization could not be matched.');
+      const semesterNumber = candidate.semesterNumber || 1;
+
+      const semester = course && batchCode
         ? semesters.results.find(
-            (s) => s.course_id === course.id && s.semester_number === candidate.semesterNumber && s.academic_year === examSession.academic_year
+            (s) => s.course_id === course.id && s.semester_number === semesterNumber
+              && s.academic_year === examSession.academic_year && s.batch_code === batchCode
           )
         : undefined;
-      if (!semester) errors.push('Semester could not be matched for this academic year.');
+      if (!semester) errors.push(`Semester could not be matched for batch ${batchCode || '?'}.`);
 
       const subject = semester
         ? subjects.results.find(
@@ -165,7 +171,7 @@ async function processUpload(
       if (!candidate.startTime || !candidate.endTime) errors.push('Start/end time is missing or invalid.');
       if (!candidate.examSession) errors.push('Examination session is missing.');
 
-      const key = `${course?.id || '?'}:${semester?.id || '?'}:${subject?.id || candidate.subjectCode}:${candidate.examDate || '?'}`;
+      const key = `${course?.id || '?'}:${batchCode || '?'}:${semester?.id || '?'}:${subject?.id || candidate.subjectCode}:${candidate.examDate || '?'}`;
       const duplicate = seen.has(key) || (course && semester && subject
         ? existing.results.some((row) => row.course_id === course.id && row.semester_id === semester.id && row.subject_id === subject.id)
         : false);
@@ -188,6 +194,7 @@ async function processUpload(
         corrected_data_json: JSON.stringify({
           exam_session_id: examSessionId,
           course_id: course?.id || null,
+          batch_code: batchCode,
           semester_id: semester?.id || null,
           subject_id: subject?.id || null,
           subject_code: candidate.subjectCode,
@@ -204,31 +211,43 @@ async function processUpload(
       });
     }
   } else {
+    const hasLayout = extraction.source === 'text' && extraction.pages.some((page) => page.items.length > 0);
+    const allText = extraction.pages.map((page) => page.text).join('\n');
+    const tableCandidates = hasLayout ? parseSeatingTable(extraction.pages) : [];
+    const candidates = tableCandidates.length ? tableCandidates : parseSeatingText(allText);
+    await ensureStudentsFromSeating(env, candidates, examSession.academic_year);
+
     const students = await env.DB.prepare('SELECT id, registration_number FROM students').all<{ id: number; registration_number: string }>();
     const existing = await env.DB.prepare('SELECT student_id FROM seating_arrangements WHERE exam_session_id = ?')
       .bind(examSessionId)
       .all<{ student_id: number }>();
     const seen = new Set<number>();
-    const candidates = parseSeatingText(extraction.pages.map((page) => page.text).join('\n'));
     for (const candidate of candidates) {
       const student = students.results.find((row) => row.registration_number.toUpperCase() === candidate.registrationNumber);
       const errors: string[] = [];
+      const ktuValid = candidate.registrationValidation.valid;
+      if (!ktuValid) errors.push(`Invalid KTU registration number: ${candidate.registrationValidation.error || 'format check failed'}.`);
       if (!student) errors.push('Registration number does not match a student record.');
       if (!candidate.blockName || candidate.blockName === 'UNKNOWN') errors.push('Block name is missing.');
       if (!candidate.roomNumber || candidate.roomNumber === 'UNKNOWN') errors.push('Room number is missing.');
       const duplicate = student ? seen.has(student.id) : false;
       if (student) seen.add(student.id);
-      const status = !student ? 'unmatched' : errors.length ? 'invalid' : duplicate ? 'duplicate' : 'valid';
+      const status = !ktuValid ? 'invalid' : !student ? 'unmatched' : errors.length ? 'invalid' : duplicate ? 'duplicate' : 'valid';
       records.push({
         upload_id: id,
         record_type: 'seating',
-        page_number: 1,
+        page_number: candidate.pageNumber || 1,
         source_line: candidate.sourceLine,
         extracted_data_json: JSON.stringify(candidate),
         corrected_data_json: JSON.stringify({
           exam_session_id: examSessionId,
+          exam_session: candidate.examSession,
           student_id: student?.id || null,
           registration_number: candidate.registrationNumber,
+          batch_label: candidate.batchLabel,
+          batch_code: candidate.batchCode,
+          course_code: candidate.courseCode,
+          department_name: candidate.departmentName,
           block_name: candidate.blockName,
           floor_number: candidate.floorNumber,
           room_number: candidate.roomNumber
@@ -292,6 +311,63 @@ async function processUpload(
     counts,
     message: review > 0 ? 'Extraction complete. Review flagged records before approval.' : 'Extraction complete. Review and approve the records.'
   };
+}
+
+interface SeatingStudentSource {
+  registrationNumber: string;
+  batchCode: string | null;
+  batchLabel: string | null;
+  departmentName: string | null;
+  registrationValidation: { valid: boolean };
+}
+
+async function ensureStudentsFromSeating(
+  env: EnvContext['env'],
+  candidates: SeatingStudentSource[],
+  academicYear: string
+): Promise<void> {
+  const known = new Set(
+    (await env.DB.prepare('SELECT registration_number FROM students').all<{ registration_number: string }>())
+      .results.map((row) => row.registration_number.toUpperCase())
+  );
+  const statements: D1PreparedStatement[] = [];
+
+  for (const candidate of candidates) {
+    const registration = candidate.registrationNumber;
+    if (!candidate.registrationValidation.valid || known.has(registration)) continue;
+
+    const courseCode = courseCodeFromRegistration(registration);
+    const batchCode = normalizeBatchCode(candidate.batchCode)
+      || normalizeBatchCode(candidate.batchLabel)
+      || batchCodeFromRegistration(registration)
+      || (courseCode ? normalizeBatchCode(courseCode) : null);
+    if (!courseCode || !batchCode) continue;
+
+    known.add(registration);
+    const semesterNumber = 1;
+    const semesterName = `${batchCode} Semester ${semesterNumber}`.slice(0, 40);
+
+    statements.push(
+      env.DB.prepare('INSERT OR IGNORE INTO courses (course_name, course_code, is_active) VALUES (?, ?, 1)')
+        .bind(candidate.departmentName || courseCode, courseCode)
+    );
+    statements.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO semesters (course_id, semester_number, semester_name, academic_year, batch_code, is_active)
+         SELECT id, ?, ?, ?, ?, 1 FROM courses WHERE course_code = ? COLLATE NOCASE`
+      ).bind(semesterNumber, semesterName, academicYear, batchCode, courseCode)
+    );
+    statements.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO students (registration_number, course_id, semester_id, is_active)
+         SELECT ?, c.id, s.id, 1 FROM courses c JOIN semesters s ON s.course_id = c.id
+          WHERE c.course_code = ? COLLATE NOCASE AND s.semester_number = ?
+            AND s.academic_year = ? AND s.batch_code = ?`
+      ).bind(registration, courseCode, semesterNumber, academicYear, batchCode)
+    );
+  }
+
+  if (statements.length) await env.DB.batch(statements);
 }
 
 async function markFailed(env: EnvContext['env'], id: number, message: string): Promise<void> {

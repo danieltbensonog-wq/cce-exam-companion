@@ -6,6 +6,7 @@ import type { PublicationStatusResponse, StudentLookupResponse } from '../lib/ty
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { UpdateNotice } from '../components/UpdateNotice';
+import { validateKtuRegistrationNumber } from '../../shared/ktu';
 import { Dashboard } from './Dashboard';
 import { RegistrationScreen } from './RegistrationScreen';
 
@@ -121,7 +122,12 @@ export function StudentApp() {
   }, [checkPublicationVersion]);
 
   const submitRegistration = (value: string) => {
-    void lookup(value, { save: true });
+    const validation = validateKtuRegistrationNumber(value);
+    if (!validation.valid) {
+      setError(validation.error || 'Enter a valid KTU registration number.');
+      return;
+    }
+    void lookup(validation.normalized, { save: true });
   };
 
   const clearAll = async () => {

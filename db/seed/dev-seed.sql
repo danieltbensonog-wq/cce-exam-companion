@@ -4,16 +4,16 @@
 PRAGMA foreign_keys = ON;
 
 INSERT INTO courses (course_name, course_code, description) VALUES
-  ('Computer Science and Engineering', 'CSE', 'B.Tech programme'),
-  ('Electronics and Communication Engineering', 'ECE', 'B.Tech programme'),
-  ('Electrical and Electronics Engineering', 'EEE', 'B.Tech programme');
+  ('Computer Science and Engineering', 'CS', 'B.Tech programme'),
+  ('Electronics and Communication Engineering', 'EC', 'B.Tech programme'),
+  ('Electrical and Electronics Engineering', 'EE', 'B.Tech programme');
 
-INSERT INTO semesters (course_id, semester_number, semester_name, academic_year) VALUES
-  (1, 1, 'S1', '2025-26'),
-  (1, 2, 'S2', '2025-26'),
-  (1, 3, 'S3', '2025-26'),
-  (2, 1, 'S1', '2025-26'),
-  (3, 1, 'S1', '2025-26');
+INSERT INTO semesters (course_id, semester_number, semester_name, academic_year, batch_code) VALUES
+  (1, 1, 'S1', '2025-26', 'CSD'),
+  (1, 2, 'S2', '2025-26', 'CSD'),
+  (1, 3, 'S3', '2025-26', 'CSD'),
+  (2, 1, 'S1', '2025-26', 'ECD'),
+  (3, 1, 'S1', '2025-26', 'EED');
 
 INSERT INTO students (registration_number, student_name, name_public, course_id, semester_id) VALUES
   ('DEMO-CSE-001', 'Demo Student One', 1, 1, 3),

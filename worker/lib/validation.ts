@@ -1,15 +1,16 @@
 import z from 'zod';
 import { badRequest } from './errors';
+import { formatKtuRegistrationValidation } from '../../shared/ktu';
 
 // Zod's default export is the namespace object in both Workers and Vitest.
 
 export const registrationNumberSchema = z
   .string()
   .trim()
-  .min(5, 'Registration number is too short.')
-  .max(32, 'Registration number is too long.')
-  .regex(/^[A-Z0-9][A-Z0-9/\-_]*$/i, 'Use letters, numbers, hyphens or slashes only.')
-  .transform((value) => value.toUpperCase());
+  .transform((value) => value.toUpperCase())
+  .refine((value) => formatKtuRegistrationValidation(value).startsWith('Valid'), (value) => ({
+    message: formatKtuRegistrationValidation(value)
+  }));
 
 export const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.');
 
@@ -29,7 +30,8 @@ export const semesterSchema = z.object({
   course_id: z.number().int().positive(),
   semester_number: z.number().int().min(1).max(12),
   semester_name: z.string().trim().min(1).max(40),
-  academic_year: z.string().trim().min(4).max(20)
+  academic_year: z.string().trim().min(4).max(20),
+  batch_code: z.string().trim().max(24).regex(/^[A-Z0-9-]*$/i).optional().default('')
 });
 
 export const studentSchema = z.object({

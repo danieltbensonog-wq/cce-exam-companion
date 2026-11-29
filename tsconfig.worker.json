@@ -5,5 +5,5 @@
     "lib": ["ES2023", "WebWorker"],
     "noEmit": true
   },
-  "include": ["worker", "tests"]
+  "include": ["worker", "tests", "shared"]
 }

@@ -14,7 +14,7 @@ describe('Password hashing', () => {
 
 describe('Registration number validation', () => {
   it('normalises case and rejects invalid characters', () => {
-    expect(registrationNumberSchema.parse(' demo-cse-001 ')).toBe('DEMO-CSE-001');
+    expect(registrationNumberSchema.parse(' tve22cs001 ')).toBe('TVE22CS001');
     expect(() => registrationNumberSchema.parse('abc$123')).toThrow();
     expect(() => registrationNumberSchema.parse('ab')).toThrow();
   });

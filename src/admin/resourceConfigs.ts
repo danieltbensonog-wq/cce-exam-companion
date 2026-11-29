@@ -100,12 +100,14 @@ export const resourcePages: Record<string, ResourcePageConfig> = {
     searchPlaceholder: 'Search semester, year or course',
     columns: [
       { key: 'course_code', label: 'Course' },
+      { key: 'batch_code', label: 'Batch' },
       { key: 'semester_name', label: 'Semester' },
       { key: 'academic_year', label: 'Year' },
       { key: 'is_active', label: 'Status', render: (row) => (row.is_active ? 'Active' : 'Inactive') }
     ],
     fields: [
       courseOptions,
+      { name: 'batch_code', label: 'Batch / specialization code', type: 'text' },
       { name: 'semester_number', label: 'Semester number', type: 'number', required: true },
       { name: 'semester_name', label: 'Semester name', type: 'text', required: true },
       { name: 'academic_year', label: 'Academic year', type: 'text', required: true }
@@ -190,12 +192,13 @@ export const resourcePages: Record<string, ResourcePageConfig> = {
     title: 'Timetable records',
     description: 'Approved examination records. Publishing makes them visible to students.',
     endpoint: '/api/admin/resources/timetables',
-    searchPlaceholder: 'Search subject or course',
+    searchPlaceholder: 'Search subject, course or batch',
     columns: [
       { key: 'exam_date', label: 'Date' },
       { key: 'subject_code', label: 'Code' },
       { key: 'subject_name', label: 'Subject' },
       { key: 'course_code', label: 'Course' },
+      { key: 'batch_code', label: 'Batch' },
       { key: 'semester_name', label: 'Semester' },
       { key: 'start_time', label: 'Time', render: (row) => `${row.start_time} – ${row.end_time}` },
       { key: 'publication_status', label: 'Status' }
@@ -230,10 +233,11 @@ export const resourcePages: Record<string, ResourcePageConfig> = {
     title: 'Seating records',
     description: 'Approved room assignments. Publishing makes them visible to the matching student.',
     endpoint: '/api/admin/resources/seatings',
-    searchPlaceholder: 'Search registration number, block or room',
+    searchPlaceholder: 'Search registration number, batch, block or room',
     columns: [
       { key: 'registration_number', label: 'Registration no.' },
       { key: 'course_code', label: 'Course' },
+      { key: 'batch_code', label: 'Batch' },
       { key: 'block_name', label: 'Block' },
       { key: 'floor_number', label: 'Floor' },
       { key: 'room_number', label: 'Room' },

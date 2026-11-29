@@ -76,7 +76,7 @@ export function RegistrationScreen({ loading, error, changing, onSubmit, onCance
               className="field mt-2"
               value={value}
               onChange={(event) => setValue(event.target.value)}
-              placeholder="e.g. DEMO-CSE-001"
+              placeholder="e.g. TVE22CS001"
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
